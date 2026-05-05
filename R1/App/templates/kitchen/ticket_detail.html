@@ -1,0 +1,94 @@
+{% extends "kitchen/base_kitchen.html" %}
+
+{% block title %}Ticket #{{ bill.order.id }} | Kitchen{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{% url 'kitchen_dashboard' %}" class="btn btn-sm btn-outline-light">
+    <i class="bi bi-arrow-left"></i> Back to tickets
+  </a>
+</div>
+
+<div class="ticket-card mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-1">
+    <div>
+      <span class="text-xs text-secondary d-block" style="font-size:.75rem;">TABLE</span>
+      <span class="fw-semibold">{{ bill.order.table.number }}</span>
+    </div>
+    <span class="ticket-status-badge bg-success text-dark">PAID</span>
+  </div>
+  <small class="text-secondary">Order #{{ bill.order.id }} · {{ bill.created_at|date:"d M H:i" }}</small>
+</div>
+
+<div class="card bg-dark text-light border-0">
+  <div class="card-header border-0">
+    <h5 class="mb-0">Items</h5>
+  </div>
+  <div class="card-body p-0">
+    <ul class="list-group list-group-flush">
+      {% for item in items %}
+        <li class="list-group-item bg-dark text-light d-flex justify-content-between align-items-start">
+          <div>
+            <div class="fw-semibold">
+              {{ item.menu_item.name }}
+              <span class="text-secondary">× {{ item.quantity }}</span>
+            </div>
+            {% if item.notes %}
+              <small class="text-warning">Note: {{ item.notes }}</small>
+            {% endif %}
+          </div>
+          <div class="text-end">
+            <small class="text-secondary d-block">₹ {{ item.price }}</small>
+          </div>
+        </li>
+      {% empty %}
+        <li class="list-group-item bg-dark text-secondary text-center">
+          No items found for this ticket.
+        </li>
+      {% endfor %}
+      <div class="ticket-card mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div>
+      <span class="text-xs text-secondary d-block" style="font-size:.75rem;">TABLE</span>
+      <span class="fw-semibold">{{ bill.order.table.number }}</span>
+      <div><small class="text-secondary">Order #{{ bill.order.id }}</small></div>
+    </div>
+    <div class="text-end">
+      <small class="text-secondary d-block mb-1">Current status:</small>
+      <span class="ticket-status-badge bg-light text-dark">
+        {{ bill.order.status|upper }}
+      </span>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'kitchen_update_ticket_status' bill.id %}">
+    {% csrf_token %}
+    <div class="btn-group btn-group-sm" role="group">
+      <button name="status" value="pending" type="submit"
+              class="btn btn-outline-light {% if bill.order.status == 'pending' %}active{% endif %}">
+        Pending
+      </button>
+      <button name="status" value="in_progress" type="submit"
+              class="btn btn-outline-warning {% if bill.order.status == 'in_progress' %}active{% endif %}">
+        In progress
+      </button>
+      <button name="status" value="ready" type="submit"
+              class="btn btn-outline-success {% if bill.order.status == 'ready' %}active{% endif %}">
+        Ready
+      </button>
+      <button name="status" value="served" type="submit"
+              class="btn btn-outline-primary {% if bill.order.status == 'served' %}active{% endif %}">
+        Served
+      </button>
+      <button name="status" value="cancelled" type="submit"
+              class="btn btn-outline-danger {% if bill.order.status == 'cancelled' %}active{% endif %}">
+        Cancelled
+      </button>
+    </div>
+  </form>
+</div>
+
+    </ul>
+  </div>
+</div>
+{% endblock %}

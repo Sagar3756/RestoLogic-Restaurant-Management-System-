@@ -1,0 +1,54 @@
+{% extends "kitchen/base_kitchen.html" %}
+
+{% block title %}Kitchen Dashboard | Resto RMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Live Tickets</h4>
+    <small class="text-secondary">Today · {{ today|date:"d M Y" }}</small>
+  </div>
+  <span class="badge bg-success-subtle text-success border border-success-subtle">
+    <i class="bi bi-list-check me-1"></i> {{ total_tickets }} tickets
+  </span>
+</div>
+
+{% if tickets %}
+  <div class="row g-3">
+    {% for bill in tickets %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="ticket-card">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <div>
+              <span class="text-xs text-secondary d-block" style="font-size:.75rem;">TABLE</span>
+              <span class="fw-semibold">
+                {{ bill.order.table.number }}
+              </span>
+            </div>
+            <span class="ticket-status-badge bg-success text-dark">
+              PAID
+            </span>
+          </div>
+          <div class="mb-1">
+            <small class="text-secondary">Order #{{ bill.order.id }} · {{ bill.created_at|time:"H:i" }}</small>
+          </div>
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <div class="text-secondary" style="font-size:.8rem;">
+              Total: ₹ {{ bill.total }}
+            </div>
+            <a href="{% url 'kitchen_ticket_detail' bill.id %}" class="btn btn-sm btn-outline-light">
+                View items
+                </a>
+
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="text-center text-secondary py-5">
+    <i class="bi bi-emoji-smile mb-2" style="font-size: 2rem;"></i>
+    <p class="mb-0">No paid tickets yet today.</p>
+  </div>
+{% endif %}
+{% endblock %}

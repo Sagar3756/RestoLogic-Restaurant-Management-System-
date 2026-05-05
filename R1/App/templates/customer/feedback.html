@@ -1,0 +1,83 @@
+{% extends 'customer/base_customer.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0">Feedback for Order #{{ order.id }}</h5>
+          <small>Table {{ order.table.number }}</small>
+        </div>
+        <div class="card-body">
+          <p class="text-muted">
+            We value your experience. Please share your feedback for this order.
+          </p>
+
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-3">
+              <label class="form-label">Rating</label>
+              <div class="d-flex gap-2">
+                {% for i in "12345" %}
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input"
+                           type="radio"
+                           name="rating"
+                           id="rating{{ forloop.counter }}"
+                           value="{{ forloop.counter }}">
+                    <label class="form-check-label" for="rating{{ forloop.counter }}">
+                      {{ forloop.counter }}
+                    </label>
+                  </div>
+                {% endfor %}
+              </div>
+              <div class="form-text">1 = Poor, 5 = Excellent</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="comments" class="form-label">Comments</label>
+              <textarea class="form-control"
+                        id="comments"
+                        name="comments"
+                        rows="4"
+                        placeholder="Write your feedback here..."></textarea>
+            </div>
+
+            <div class="d-flex justify-content-between">
+              <a href="{% url 'customer_order_detail' table_id=order.table.id order_id=order.id %}"
+                 class="btn btn-outline-secondary">
+                Back to Order
+              </a>
+              <button type="submit" class="btn btn-success">
+                Submit Feedback
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {% if order.feedbacks.all %}
+      <div class="card mt-4">
+        <div class="card-header">
+          <h6 class="mb-0">Previous Feedback</h6>
+        </div>
+        <div class="card-body">
+          {% for fb in order.feedbacks.all %}
+            <div class="mb-3 border-bottom pb-2">
+              <strong>Rating:</strong> {{ fb.rating }} / 5<br>
+              <strong>Comments:</strong> {{ fb.comments|default:"(No comments)" }}<br>
+              <small class="text-muted">{{ fb.created_at }}</small>
+            </div>
+          {% empty %}
+            <p class="text-muted mb-0">No feedback submitted yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

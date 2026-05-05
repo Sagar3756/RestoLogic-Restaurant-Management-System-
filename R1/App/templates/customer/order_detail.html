@@ -1,0 +1,73 @@
+{% extends 'customer/base_customer.html' %}
+{% load tz %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>Order #{{ order.id }} – Table {{ table.number }}</h2>
+
+  <p>Status: <strong>{{ order.get_status_display }}</strong></p>
+  <p>Placed at: {{ order.created_at|localtime }}</p>
+  <p>Estimated ready in: {{ order.estimated_minutes }} minutes</p>
+  <p>Time remaining: <span id="countdown"></span></p>
+
+  <h4 class="mt-4">Bill</h4>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Item</th><th>Qty</th><th>Price</th><th>Line total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for oi in items %}
+      <tr>
+        <td>{{ oi.item.name }}</td>
+        <td>{{ oi.quantity }}</td>
+        <td>₹{{ oi.price }}</td>
+        <td>₹{{ oi.line_total }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="3" class="text-end">Subtotal</th>
+        <th>₹{{ order.subtotal }}</th>
+      </tr>
+      <tr>
+        <th colspan="3" class="text-end">Tax</th>
+        <th>₹{{ order.tax_amount }}</th>
+      </tr>
+      <tr>
+        <th colspan="3" class="text-end">Total</th>
+        <th>₹{{ order.total_amount }}</th>
+      </tr>
+    </tfoot>
+  </table>
+
+  <a href="{% url 'customer_table_menu' table.id %}" class="btn btn-primary">
+    Back to Menu
+  </a>
+</div>
+
+<script>
+  // ETA timestamp from Django (milliseconds)
+  const etaTimestamp = new Date("{{ eta|date:'Y-m-d H:i:s' }}").getTime();
+
+  const countdownEl = document.getElementById('countdown');
+
+  const timer = setInterval(function() {
+    const now = new Date().getTime();
+    const distance = etaTimestamp - now;
+
+    if (distance <= 0) {
+      clearInterval(timer);
+      countdownEl.innerText = 'Ready soon';
+      return;
+    }
+
+    const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+    countdownEl.innerText = minutes + 'm ' + seconds + 's';
+  }, 1000);
+</script>
+{% endblock %}

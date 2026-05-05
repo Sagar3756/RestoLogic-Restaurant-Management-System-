@@ -1,0 +1,538 @@
+# rms/views_customer.py
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import JsonResponse
+from matplotlib.table import table
+from . import models
+from .models import Table, MenuItem, Order, OrderItem, Bill
+from . import views_root
+from django.db.models import F
+
+
+
+def customer_menu(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    menu_items = MenuItem.objects.filter(is_active=True).select_related('category')
+    context = {
+        "table": table,
+        "menu_items": menu_items,
+    }
+    return render(request, "customer/menu.html", context)
+
+
+def order_status(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    order = Order.objects.filter(table=table).order_by('-created_at').first()
+    if not order:
+        data = {"status": "no_order"}
+    else:
+        data = {
+            "status": order.status,
+            "order_id": order.id,
+        }
+    return JsonResponse(data)
+
+
+def request_bill(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    order = Order.objects.filter(table=table).order_by('-created_at').first()
+    if order:
+        order.status = 'ready'  # or a separate status like 'billing'
+        order.save()
+    return JsonResponse({"ok": True})
+
+
+def submit_feedback(request, table_id):
+    # For college project you can keep feedback as a simple text field on Order or separate model
+    if request.method == "POST":
+        feedback_text = request.POST.get("feedback", "")
+        table = get_object_or_404(Table, pk=table_id)
+        order = Order.objects.filter(table=table).order_by('-created_at').first()
+        if order and feedback_text:
+            order.feedback = feedback_text  # add feedback field in Order if you want
+            order.save()
+        return redirect("customer/menu", table_id=table_id)
+    return redirect("customer/menu", table_id=table_id)
+
+from django.views.decorators.http import require_POST
+import json
+
+@require_POST
+def place_order(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    payload = json.loads(request.body.decode("utf-8"))
+    items = payload.get("items", [])  # list of {item_id, qty}
+
+    order = Order.objects.create(table=table, status='new')
+    for item in items:
+        menu_item = get_object_or_404(MenuItem, pk=item["item_id"])
+        OrderItem.objects.create(order=order, item=menu_item, quantity=item["qty"])
+
+    table.status = "occupied"
+    table.save()
+    return JsonResponse({"ok": True, "order_id": order.id})
+
+# rms/views_manager.py
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from django.db.models import Sum, Count
+import json
+
+from .models import (
+    Table, Category, MenuItem,
+    Order, OrderItem, Bill,
+    InventoryItem, Staff
+)
+
+def manager_login(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            return redirect("manager_dashboard")
+        return render(request, "manager/login.html", {"error": "Invalid credentials"})
+    return render(request, "manager/login.html")
+
+
+@login_required
+def manager_logout(request):
+    logout(request)
+    return redirect("manager/login")
+
+
+@login_required
+def dashboard(request):
+    today = timezone.localdate()
+    today_orders = Order.objects.filter(created_at__date=today)
+    bills_today = Bill.objects.filter(created_at__date=today, is_paid=True)
+
+    today_sales = bills_today.aggregate(total=Sum("total"))["total"] or 0
+    active_tables_count = Table.objects.exclude(status="free").count()
+    pending_orders_count = today_orders.exclude(status__in=["ready", "billed"]).count()
+    low_stock_count = InventoryItem.objects.filter(
+    stock_qty__lte=F("low_stock_threshold")
+    ).count()
+
+
+    # Dummy or simple data for charts
+    sales_labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    sales_values = [1200, 1500, 900, 1800, 2100, 1300, 1700]  # you can compute from DB
+
+    status_counts = today_orders.values("status").annotate(c=Count("id"))
+    status_map = {x["status"]: x["c"] for x in status_counts}
+    context = {
+        "today_date": today,
+        "today_sales": today_sales,
+        "sales_growth": 10,  # placeholder
+        "active_tables_count": active_tables_count,
+        "occupied_tables": Table.objects.filter(status="occupied").count(),
+        "free_tables": Table.objects.filter(status="free").count(),
+        "pending_orders_count": pending_orders_count,
+        "low_stock_count": low_stock_count,
+        "live_tables": Table.objects.exclude(status="free"),
+
+        "sales_labels": json.dumps(sales_labels),
+        "sales_values": json.dumps(sales_values),
+        "status_new": status_map.get("new", 0),
+        "status_preparing": status_map.get("preparing", 0),
+        "status_ready": status_map.get("ready", 0),
+        "status_billed": status_map.get("billed", 0),
+    }
+    return render(request, "manager/dashboard.html", context)
+
+
+from django.contrib import messages
+
+@login_required
+def menu_list(request):
+    items = MenuItem.objects.select_related("category").all()
+    categories = Category.objects.all()
+
+    q = request.GET.get("q")
+    cat = request.GET.get("category")
+    active = request.GET.get("active")
+
+    if q:
+        items = items.filter(name__icontains=q)
+    if cat:
+        items = items.filter(category_id=cat)
+    if active in ["0", "1"]:
+        items = items.filter(is_active=(active == "1"))
+
+    return render(request, "manager/menu_list.html", {"items": items, "categories": categories})
+
+
+
+# App/views.py
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect
+from App.models import Category, MenuItem
+
+@login_required
+def menu_add(request):
+    categories = Category.objects.all()  # queryset for dropdown
+
+    if request.method == "POST":
+        name = request.POST.get("name")
+        price = request.POST.get("price")
+        category_id = request.POST.get("category")
+        image = request.FILES.get("image")
+
+        if category_id:
+            category = Category.objects.get(id=category_id)
+            MenuItem.objects.create(
+                name=name,
+                price=price,
+                category=category,
+                image=request.FILES.get("image"),
+            )
+            return redirect("menu_list")
+
+    return render(request, "manager/menu_form.html", {"categories": categories})
+
+
+
+@login_required
+def menu_edit(request, pk):
+    item = get_object_or_404(MenuItem, pk=pk)
+    categories = Category.objects.all()
+    if request.method == "POST":
+        item.name = request.POST["name"]
+        item.price = request.POST["price"]
+        item.category = get_object_or_404(Category, pk=request.POST["category"])
+        item.is_active = "is_active" in request.POST
+        item.save()
+        messages.success(request, "Menu item updated.")
+        return redirect("menu_list")
+    return render(request, "manager/menu_form.html", {"item": item, "categories": categories})
+
+
+@login_required
+def menu_delete(request, pk):
+    item = get_object_or_404(MenuItem, pk=pk)
+    if request.method == "POST":
+        item.delete()
+        messages.success(request, "Menu item deleted.")
+        return redirect("menu_list")
+    return render(request, "manager/menu_confirm_delete.html", {"item": item})
+
+
+@login_required
+def order_list(request):
+    orders = Order.objects.select_related("table").order_by("-created_at")
+    return render(request, "manager/order_list.html", {"orders": orders})
+
+
+@login_required
+def order_detail(request, pk):
+    order = get_object_or_404(Order.objects.select_related("table"), pk=pk)
+    items = order.items.select_related("item")
+    return render(request, "manager/order_detail.html", {"order": order, "items": items})
+
+
+@login_required
+def billing_list(request):
+    bills = Bill.objects.select_related("order__table").order_by("-created_at")
+    return render(request, "manager/billing_list.html", {"bills": bills})
+
+
+from decimal import Decimal
+
+@login_required
+def generate_bill(request, order_id):
+    order = get_object_or_404(Order, pk=order_id)
+    items = order.items.select_related("item")
+    subtotal = sum(i.item.price * i.quantity for i in items)
+    tax_percent = Decimal("5.0")  # can come from settings
+    service_charge_percent = Decimal("5.0")
+
+    tax_amount = subtotal * tax_percent / 100
+    service_charge_amount = subtotal * service_charge_percent / 100
+    total = subtotal + tax_amount + service_charge_amount
+
+    bill, created = Bill.objects.get_or_create(
+        order=order,
+        defaults={
+            "subtotal": subtotal,
+            "tax_percent": tax_percent,
+            "service_charge_percent": service_charge_percent,
+            "discount_amount": 0,
+            "total": total,
+            "is_paid": False,
+        },
+    )
+
+    if request.method == "POST":
+        bill.is_paid = True
+        bill.save()
+        order.status = "billed"
+        order.table.status = "free"
+        order.table.save()
+        order.save()
+        return redirect("billing_list")
+
+    context = {
+        "order": order,
+        "items": items,
+        "bill": bill,
+        "tax_amount": tax_amount,
+        "service_charge_amount": service_charge_amount,
+    }
+    return render(request, "manager/billing_generate.html", context)
+
+
+@login_required
+def inventory_list(request):
+    items = InventoryItem.objects.all()
+    return render(request, "manager/inventory_list.html", {"items": items})
+
+
+@login_required
+def staff_list(request):
+    staff_members = Staff.objects.select_related("user").all()
+    return render(request, "manager/staff_list.html", {"staff_members": staff_members})
+
+
+@login_required
+def reports_home(request):
+    return render(request, "manager/reports.html")
+
+
+@login_required
+def settings_page(request):
+    return render(request, "manager/settings.html")
+
+
+# rms/views_kitchen.py
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from .models import Order
+
+def kitchen_login(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            return redirect("kitchen_live_orders")
+        return render(request, "kitchen/kitchen_login.html", {"error": "Invalid credentials"})
+    return render(request, "kitchen/kitchen_login.html")
+
+def kitchen_dashboard(request):
+    orders = Order.objects.all().order_by('-created_at')  # no filter first
+    print("KITCHEN ORDERS:", orders)
+    return render(request, 'kitchen/dashboard.html', {'orders': orders})
+
+
+@login_required(login_url="kitchen_login")
+def kitchen_logout(request):
+    logout(request)
+    return redirect("kitchen_login")
+
+
+@login_required(login_url="kitchen_login")
+def kitchen_live_orders(request):
+    live_orders = Order.objects.filter(status__in=["new", "accepted", "preparing"]).order_by("-created_at")
+    return render(request, "kitchen/kitchen_live_orders.html", {"live_orders": live_orders})
+
+
+@login_required(login_url="kitchen_login")
+def kitchen_completed_orders(request):
+    orders = Order.objects.filter(status__in=["ready", "served", "billed"]).order_by("-created_at")
+    return render(request, "kitchen/completed_orders.html", {"orders": orders})
+
+
+@require_POST
+def kitchen_update_order_status(request, order_id):
+    order = get_object_or_404(Order, id=order_id)
+    new_status = request.POST.get('status')
+    if new_status in ['preparing', 'ready']:
+        order.status = new_status
+        order.save()
+    return redirect('kitchen_dashboard')
+
+
+from django.shortcuts import render
+
+from django.shortcuts import render, get_object_or_404
+from .models import Table, Order
+
+# ... your other views ...
+
+def table_list(request):
+    tables = Table.objects.all()
+    return render(request, "manager/table_list.html", {"tables": tables})
+
+def table_detail(request, pk):
+    table = get_object_or_404(Table, pk=pk)
+    # latest order for this table (optional)
+    order = Order.objects.filter(table=table).order_by("-created_at").first()
+    context = {
+        "table": table,
+        "order": order,
+    }
+    return render(request, "manager/table_detail.html", context)
+
+
+from django.contrib.auth.models import User
+from django.contrib import messages
+from django.shortcuts import render, redirect
+
+
+def manager_register(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password1 = request.POST.get("password1")
+        password2 = request.POST.get("password2")
+
+        # 1) Password match check
+        if password1 != password2:
+            messages.error(request, "Passwords do not match.")
+            return render(request, "manager/manager_register.html")
+
+        # 2) Username already taken check
+        if User.objects.filter(username=username).exists():
+            messages.error(request, "Username is already taken. Please choose another.")
+            return render(request, "manager/manager_register.html")
+
+        # 3) Create user if all good
+        User.objects.create_user(
+            username=username,
+            password=password1,
+            is_staff=True
+        )
+        messages.success(request, "Manager registered successfully. Please login.")
+        return redirect("manager_login")
+
+    return render(request, "manager/manager_register.html")
+
+def kitchen_register(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password1 = request.POST.get("password1")
+        password2 = request.POST.get("password2")
+        if password1 == password2:
+            User.objects.create_user(username=username, password=password1)
+            messages.success(request, "Kitchen staff registered, please login.")
+            return redirect("kitchen_login")
+        else:
+            messages.error(request, "Passwords do not match.")
+    return render(request, "kitchen/kitchen_register.html")
+
+from django.db import transaction
+
+def _get_cart_session(request, table_id):
+    key = f"cart_{table_id}"
+    cart = request.session.get(key, {})
+    return cart, key
+
+
+def customer_menu(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    categories = Category.objects.all().order_by("name")
+    # you can still filter on is_active
+    menu_items = MenuItem.objects.filter(is_active=True).select_related("category")
+
+    context = {
+        "table": table,
+        "categories": categories,
+        "menu_items": menu_items,
+    }
+    return render(request, "customer/menu.html", context)
+
+
+def customer_add_to_cart(request, table_id, item_id):
+    table = get_object_or_404(Table, pk=table_id)
+    item = get_object_or_404(MenuItem, pk=item_id, is_active=True)
+
+    cart, key = _get_cart_session(request, table_id)
+    # cart structure: { "item_id": qty }
+    item_key = str(item.id)
+    cart[item_key] = cart.get(item_key, 0) + 1
+    request.session[key] = cart
+    request.session.modified = True
+
+    messages.success(request, f"{item.name} added to cart.")
+    return redirect("customer_menu", table_id=table.id)
+
+
+def customer_remove_from_cart(request, table_id, item_id):
+    table = get_object_or_404(Table, pk=table_id)
+
+    cart, key = _get_cart_session(request, table_id)
+    item_key = str(item_id)
+    if item_key in cart:
+        del cart[item_key]
+        request.session[key] = cart
+        request.session.modified = True
+        messages.info(request, "Item removed from cart.")
+
+    return redirect("customer_cart", table_id=table.id)
+
+
+def customer_cart(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    cart, key = _get_cart_session(request, table_id)
+
+    class Line:
+        def __init__(self, item, qty):
+            self.item = item
+            self.qty = qty
+            self.subtotal = item.price * qty
+
+    lines = []
+    total = 0
+    for item_id, qty in cart.items():
+        item = get_object_or_404(MenuItem, pk=item_id)
+        line = Line(item, qty)
+        lines.append(line)
+        total += line.subtotal
+
+    context = {
+        "table": table,
+        "cart_lines": lines,
+        "total": total,
+    }
+    return render(request, "customer/cart.html", context)
+
+@transaction.atomic
+def customer_place_order(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    cart, key = _get_cart_session(request, table_id)
+
+    if request.method != "POST" or not cart:
+        # nothing to place
+        return redirect("customer_cart", table_id=table.id)
+
+    # create order
+    order = Order.objects.create(table=table, status="pending", total_amount=0)
+
+    total_amount = 0
+    for menu_id_str, quantity in cart.items():
+        menu_item = MenuItem.objects.get(id=int(menu_id_str))  # adjust model name as needed
+        total_amount += menu_item.price * quantity  # assuming price field exists
+    order = Order.objects.create(table=table, status="pending", total_amount=total_amount)
+    order.save()
+
+    # clear cart
+    request.session[key] = {}
+    request.session.modified = True
+
+    messages.success(request, f"Order #{order.id} placed successfully!")
+    return redirect("customer_menu", table_id=table.id)
+
+def customer_feedback(request, table_id):
+    table = get_object_or_404(Table, pk=table_id)
+    if request.method == "POST":
+        feedback_text = request.POST.get("feedback", "").strip()
+        if feedback_text:
+            # For now just print or store later in a model
+            print(f"Feedback from table {table.number}: {feedback_text}")
+            messages.success(request, "Thank you for your feedback!")
+        return redirect("customer_menu", table_id=table.id)
+    return redirect("customer_menu", table_id=table.id)

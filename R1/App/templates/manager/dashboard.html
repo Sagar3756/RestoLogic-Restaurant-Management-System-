@@ -1,0 +1,84 @@
+{% extends 'manager/base_manager.html' %}
+{% block page_title %}Dashboard{% endblock %}
+{% block dashboard_active %}active{% endblock %}
+
+
+{% block content %}
+<!-- Stats Cards Row -->
+
+
+<div class="row g-4 mb-5">
+    <div class="col-xl-3 col-md-6">
+        <div class="card stat-card border-start border-primary border-5 h-100 shadow">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="bg-primary rounded-circle p-3 me-3">
+                        <i class="bi bi-table fs-1 text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="fw-bold mb-1">{{ active_tables }}</h3>
+                        <small class="text-muted">Active Tables</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="card stat-card border-start border-success border-5 h-100 shadow">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="bg-success rounded-circle p-3 me-3">
+                        <i class="bi bi-currency-rupee fs-1 text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="fw-bold mb-1">₹{{ today_sales|floatformat:0 }}</h3>
+                        <small class="text-muted">Today Sales</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- More stat cards... -->
+</div>
+
+<!-- Live Orders Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Live Orders</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Order #</th>
+                                <th>Table</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                                <th>Time</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in live_orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>{{ order.table.number }}</td>
+                                <td><span class="badge bg-{{ order.status }}">{{ order.status|title }}</span></td>
+                                <td>₹{{ order.total_amount|floatformat:0 }}</td>
+                                <td>{{ order.created_at|time:"H:i" }}</td>
+                                <td>
+                                    <a href="#" class="btn btn-sm btn-outline-primary">View</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

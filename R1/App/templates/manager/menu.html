@@ -1,0 +1,95 @@
+{% extends 'manager/base_manager.html' %}
+{% block page_title %}Menu Management{% endblock %}
+{% block menu_active %}active{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Menu Items</h4>
+        <a href="{% url 'manager_add_category' %}" class="btn btn-outline-secondary btn-sm">
+            + Add Category
+        </a>
+        </div>
+
+        <!-- Menu Items Table -->
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between">
+                <h5>Menu Items</h5>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addMenuModal">+ Add Item</button>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>{% if item.image %}<img src="{{ item.image.url }}" style="width:50px;">{% endif %}</td>
+                            <td>{{ item.name }}</td>
+                            <td>{{ item.category.name }}</td>
+                            <td>₹{{ item.price }}</td>
+                            <td>{% if item.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary">Edit</button>
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Menu Modal -->
+<div class="modal fade" id="addMenuModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Menu Item</h5>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price</label>
+                        <input type="number" name="price" step="0.01" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select">
+                            {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                            {% empty %}
+                                <option disabled>No categories yet</option>
+                            {% endfor %}
+                        </select>
+
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Image</label>
+                        <input type="file" name="image" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success">Add Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

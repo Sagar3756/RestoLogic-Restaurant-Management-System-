@@ -1,0 +1,124 @@
+{% extends "manager/base_manager.html" %}
+{% load static %}
+{% block title %}Sales Report{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <h2 class="mb-4">Sales Report</h2>
+
+  <!-- Date range filter -->
+  <form method="get" class="row g-3 mb-4">
+    <div class="col-auto">
+      <label class="form-label mb-0">From</label>
+      <input type="date" name="start" class="form-control"
+             value="{{ start|date:'Y-m-d' }}">
+    </div>
+    <div class="col-auto">
+      <label class="form-label mb-0">To</label>
+      <input type="date" name="end" class="form-control"
+             value="{{ end|date:'Y-m-d' }}">
+    </div>
+    <div class="col-auto align-self-end">
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+
+  <!-- KPIs -->
+  <div class="row mb-4">
+    <div class="col-md-4">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="card-title">Total Sales</h5>
+          <p class="display-6 mb-0">₹ {{ total_amount|floatformat:2 }}</p>
+          <small class="text-muted">
+            {{ start|date:"d M" }} – {{ end|date:"d M Y" }}
+          </small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="card-title">Daily Sales (Bar + Line)</h5>
+          <canvas id="dailyChart" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="card-title">Weekly Sales (Bar)</h5>
+          <canvas id="weeklyChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const dailyLabels = {{ daily_labels|safe }};
+  const dailyTotals = {{ daily_totals|safe }};
+  const weeklyLabels = {{ weekly_labels|safe }};
+  const weeklyTotals = {{ weekly_totals|safe }};
+
+  if (dailyLabels.length > 0) {
+    const dailyCtx = document.getElementById('dailyChart');
+    if (dailyCtx) {
+      new Chart(dailyCtx, {
+        data: {
+          labels: dailyLabels,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Daily Sales (₹)',
+              data: dailyTotals,
+              backgroundColor: 'rgba(54, 162, 235, 0.4)',
+              borderColor: 'rgba(54, 162, 235, 1)',
+            },
+            {
+              type: 'line',
+              label: 'Trend',
+              data: dailyTotals,
+              borderColor: 'rgba(255, 99, 132, 1)',
+              backgroundColor: 'rgba(255, 99, 132, 0.1)',
+              tension: 0.3,
+              fill: true,
+            }
+          ]
+        },
+        options: { responsive: true }
+      });
+    }
+  }
+
+  if (weeklyLabels.length > 0) {
+    const weeklyCtx = document.getElementById('weeklyChart');
+    if (weeklyCtx) {
+      new Chart(weeklyCtx, {
+        type: 'bar',
+        data: {
+          labels: weeklyLabels,
+          datasets: [{
+            label: 'Weekly Sales (₹)',
+            data: weeklyTotals,
+            backgroundColor: 'rgba(75, 192, 192, 0.5)',
+            borderColor: 'rgba(75, 192, 192, 1)',
+          }]
+        },
+        options: { responsive: true }
+      });
+    }
+  }
+});
+</script>
+{% endblock %}
+

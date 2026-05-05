@@ -1,0 +1,165 @@
+{% extends 'customer/base_customer.html' %}
+
+{% block content %}
+<div class="container py-3">
+
+  <div class="row g-3">
+
+    
+
+    <!-- Category Chips -->
+    <div class="col-12">
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        <button class="btn btn-outline-secondary active px-3 py-1 rounded-pill"
+                type="button"
+                onclick="filterCategory('all')">
+          All
+        </button>
+        {% for cat in categories %}
+        <button class="btn btn-outline-secondary px-3 py-1 rounded-pill"
+                type="button"
+                onclick="filterCategory('{{ cat.id }}')">
+          {{ cat.name }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Menu Item Cards -->
+    {% for item in menu_items %}
+    <div class="col-lg-3 col-md-4 col-sm-6 menu-item"
+         data-category="{{ item.category.id }}">
+      <div class="card h-100 shadow-sm">
+        {% if item.image %}
+        <img src="{{ item.image.url }}" class="card-img-top"
+             style="height: 180px; object-fit: cover;">
+        {% endif %}
+        <div class="card-body d-flex flex-column">
+          <h6 class="card-title fw-bold">{{ item.name }}</h6>
+          <div class="text-success fw-bold fs-5 mb-2">
+            ₹{{ item.price|floatformat:0 }}
+          </div>
+          <div class="mt-auto">
+            <div class="d-flex align-items-center justify-content-between">
+              <button class="btn btn-sm btn-outline-primary add-btn"
+                        type="button"
+                        data-item-id="{{ item.id }}">
+                  <i class="bi bi-plus"></i> Add
+                </button>
+                <span class="badge bg-light text-dark qty-{{ item.id }}">0</span>
+                <button class="btn btn-sm btn-outline-secondary remove-btn"
+                        type="button"
+                        data-item-id="{{ item.id }}">
+                  <i class="bi bi-dash"></i>Remove 
+                </button>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <p class="text-muted text-center mb-0">No items found.</p>
+    </div>
+    {% endfor %}
+
+  </div>
+
+<!-- Bottom cart bar -->
+<div class="fixed-bottom bg-dark text-white p-3 d-flex justify-content-between align-items-center">
+  <div>
+    <span id="cart-count">{{ cart_count }}</span> items |
+    Total: ₹<span id="cart-total">{{ cart_total }}</span>
+  </div>
+  <form method="post" action="{% url 'customer_place_order' table_id=table.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-success w-100">Place Order</button>
+  </form>
+</div>
+</div>
+
+<script>
+// --- CSRF helper (needed for fetch POST) ---
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+const csrftoken = getCookie('csrftoken');
+
+document.addEventListener('click', function (e) {
+  const addBtn = e.target.closest('.add-btn');
+  const removeBtn = e.target.closest('.remove-btn');
+
+  if (addBtn) {
+    const itemId = addBtn.dataset.itemId;
+    addToCart(itemId);
+  } else if (removeBtn) {
+    const itemId = removeBtn.dataset.itemId;
+    removeFromCart(itemId);
+  }
+});
+
+function addToCart(itemId) {
+  fetch(`/customer/table/{{ table.id }}/add-cart/${itemId}/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrftoken, 'Accept': 'application/json' },
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('cart-count').textContent = data.count;
+    if (data.total !== undefined) {
+      document.getElementById('cart-total').textContent = data.total;
+    }
+    let qtyEl = document.querySelector(`.qty-${itemId}`);
+    qtyEl.textContent = parseInt(qtyEl.textContent) + 1;
+  });
+}
+
+function removeFromCart(itemId) {
+  fetch(`/customer/table/{{ table.id }}/remove-cart/${itemId}/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrftoken, 'Accept': 'application/json' },
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('cart-count').textContent = data.count;
+    if (data.total !== undefined) {
+      document.getElementById('cart-total').textContent = data.total;
+    }
+    let qtyEl = document.querySelector(`.qty-${itemId}`);
+    qtyEl.textContent = Math.max(0, parseInt(qtyEl.textContent) - 1);
+  });
+}
+
+// --- Category filter to make chips work ---
+function filterCategory(catId) {
+  document.querySelectorAll('.menu-item').forEach(card => {
+    if (catId === 'all' || card.dataset.category === catId) {
+      card.style.display = '';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+
+  document.querySelectorAll('[onclick^="filterCategory"]').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  const active = document.querySelector(`[onclick="filterCategory('${catId}')"]`);
+  if (active) active.classList.add('active');
+}
+</script>
+
+
+{% endblock %}

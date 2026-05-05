@@ -1,0 +1,78 @@
+{% extends 'customer/base_customer.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-lg">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="fas fa-shopping-cart me-2"></i>Your Cart</h4>
+            </div>
+            <div class="card-body">
+
+                {% for line in cart_lines %}
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <div>
+                        <h6>{{ line.item.name }}</h6>
+                        <small>{{ line.qty }} × ₹{{ line.item.price|floatformat:0 }}</small>
+                    </div>
+                    <div class="text-end">
+                        <strong>₹{{ line.subtotal|floatformat:0 }}</strong>
+                    </div>
+                </div>
+                {% empty %}
+                
+                {% endfor %}
+
+                {% if cart_lines %}
+                <div class="border-top pt-3 mt-3">
+                    <div class="d-flex justify-content-between fs-5 fw-bold mb-3">
+                        <span>Total:</span>
+                        <span>₹{{ total|floatformat:0 }}</span>
+                    </div>
+
+                    <!-- Place order submits POST to same URL -->
+                    <form method="post" action="{% url 'customer_place_order' table_id=table.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success w-100">Place Order</button>
+                    </form>
+
+                </div>
+                {% endif %}
+
+                {% if order %}
+                <div class="border-top pt-3 mt-4">
+                    <h5 class="mb-3">Last Order for this Table</h5>
+                    <p class="mb-1">
+                        Order #{{ order.id }} • Total: ₹{{ order.total|floatformat:0 }}
+                    </p>
+
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="{% url 'customer_order_detail' table_id=order.table.id order_id=order.id %}"
+                           class="btn btn-outline-primary">
+                            View Order
+                        </a>
+                        <a href="{% url 'customer_feedback' table_id=order.table.id order_id=order.id %}"
+                           class="btn btn-outline-secondary">
+                            Give Feedback
+                        </a>
+                        <a href="{% url 'customer_bill' table_id=order.table.id order_id=order.id %}"
+                           class="btn btn-outline-dark">
+                            View Bill
+                        </a>
+                    </div>
+
+                    <div class="alert {% if bill and bill.is_paid %}alert-success{% else %}alert-warning{% endif %} mb-0">
+                        <strong>Status:</strong>
+                        {% if bill and bill.is_paid %}
+                            Payment completed.
+                        {% else %}
+                            Order placed, payment pending.
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

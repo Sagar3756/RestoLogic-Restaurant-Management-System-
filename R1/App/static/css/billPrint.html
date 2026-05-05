@@ -1,0 +1,175 @@
+{% extends 'customer/base_customer.html' %}
+{% load static %}
+
+{% block content %}
+<div class="bill-container">
+  <!-- Bill Paper -->
+  <div class="bill-paper">
+    
+    <!-- Header with Logo -->
+    <div class="bill-header">
+      <div class="restaurant-logo">
+        <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+          <!-- Plate with fork & spoon -->
+          ircle cx="30" cy="25" r="18" stroke="black" stroke-width="2" fill="none"/>
+          e x1="20" y1="20" x2="15" y2="10" stroke="black" stroke-width="2" stroke-linecap="round"/>
+          e x1="20" y1="20" x2="25" y2="10" stroke="black" stroke-width="2" stroke-linecap="round"/>
+          e x1="20" y1="20" x2="20" y2="5" stroke="black" stroke-width="2" stroke-linecap="round"/>
+          e x1="40" y1="20" x2="45" y2="10" stroke="black" stroke-width="2" stroke-linecap="round"/>
+          e x1="40" y1="20" x2="35" y2="10" stroke="black" stroke-width="2" stroke-linecap="round"/>
+          e x1="40" y1="20" x2="40" y2="5" stroke="black" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="restaurant-name">
+        <h1>RESTO CAFE & GRILL</h1>
+        <p class="tagline">Best Food in Town</p>
+      </div>
+    </div>
+
+    <!-- Bill Details -->
+    <div class="bill-details">
+      <div class="detail-row">
+        <div class="detail-left">
+          <span class="icon">📋</span> <strong>Bill No:</strong> {{ bill.id }}
+        </div>
+        <div class="detail-right">
+          <span class="icon">📅</span> {{ order.created_at|date:"d/m/Y" }}
+        </div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-left">
+          <span class="icon">🕐</span> <strong>Date:</strong> {{ order.created_at|date:"d/m/Y" }}
+        </div>
+        <div class="detail-right">
+          <span class="icon">₹</span> Razorpay
+        </div>
+      </div>
+      <div class="detail-row">
+        <span class="icon">👤</span> <strong>Customer:</strong> {{ order.table.name|default:"Guest" }}
+      </div>
+    </div>
+
+    <!-- Items Table -->
+    <div class="items-table">
+      <table>
+        <thead>
+          <tr class="table-header">
+            <th>Item</th>
+            <th class="text-center">Qty</th>
+            <th class="text-right">Price</th>
+            <th class="text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in order.items.all %}
+          <tr class="item-row">
+            <td class="item-name">{{ item.menu_item.name }}</td>
+            <td class="text-center">{{ item.quantity }}</td>
+            <td class="text-right">₹ {{ item.price|floatformat:0 }}</td>
+            <td class="text-right">₹ {{ item.line_total|floatformat:0 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Totals Section -->
+    <div class="totals-section">
+      <div class="total-row">
+        <span>Subtotal:</span>
+        <span class="amount">₹ {{ bill.subtotal|floatformat:2 }}</span>
+      </div>
+      <div class="total-row">
+        <span>GST (5%):</span>
+        <span class="amount">₹ {{ bill.tax_amount|floatformat:2 }}</span>
+      </div>
+      <div class="total-row grand-total">
+        <span>GRAND TOTAL:</span>
+        <span class="amount">₹ {{ bill.total|floatformat:2 }}</span>
+      </div>
+    </div>
+
+    <!-- Payment Method -->
+    <div class="payment-method">
+      <p><strong>Payment Method:</strong> {% if bill.is_paid %}PAID{% else %}UPI / Card{% endif %}</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="bill-footer">
+      <p class="thank-you">Thank You for Visiting!</p>
+      <p class="come-again">❤ Please Come Again! ❤</p>
+    </div>
+
+    <!-- Print & Pay Button -->
+    <div class="bill-actions">
+      {% if not bill.is_paid %}
+      <button type="button" class="btn btn-success" id="pay-btn">
+        💳 Pay Now (Razorpay)
+      </button>
+      {% else %}
+      <span class="badge bg-success" style="font-size: 16px;">✓ PAID</span>
+      {% endif %}
+      
+      <button type="button" class="btn btn-secondary" onclick="window.print()">
+        🖨 Print Bill
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Razorpay Payment Form (hidden) -->
+<form id="razorpay-success-form"
+      method="post"
+      action="{% url 'razorpay_payment_success' table_id=order.table.id order_id=order.id %}"
+      style="display: none;">
+  {% csrf_token %}
+  <input type="hidden" name="razorpay_payment_id" id="razorpay_payment_id">
+</form>
+
+<!-- Razorpay Script -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+const csrftoken = getCookie('csrftoken');
+
+document.getElementById('pay-btn').addEventListener('click', function () {
+  fetch("{% url 'create_razorpay_order' table_id=order.table.id order_id=order.id %}", {
+    method: "POST",
+    headers: {"X-CSRFToken": csrftoken}
+  })
+  .then(r => r.json())
+  .then(data => {
+    const options = {
+      key: data.razorpay_key,
+      amount: data.amount,
+      currency: data.currency,
+      name: "RESTO CAFE & GRILL",
+      description: "Table {{ order.table.number }} - Order #{{ order.id }}",
+      order_id: data.order_id,
+      handler: function (response) {
+        document.getElementById('razorpay_payment_id').value = response.razorpay_payment_id;
+        document.getElementById('razorpay-success-form').submit();
+      },
+      theme: {color: "#d32f2f"}
+    };
+    const rzp1 = new Razorpay(options);
+    rzp1.open();
+  });
+});
+</script>
+
+{% endblock %}

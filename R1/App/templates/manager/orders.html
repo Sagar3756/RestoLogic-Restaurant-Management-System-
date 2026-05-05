@@ -1,0 +1,100 @@
+{% extends 'manager/base_manager.html' %}
+{% load static %}
+<style>
+  /* default status text color */
+.status-cell {
+  color: #111827; /* dark gray for good contrast */
+  font-weight: 600;
+}
+
+/* different colors per status (optional) */
+.status-cell.served {
+  color: #166534; /* green */
+}
+
+.status-cell.pending {
+  color: #92400e; /* amber */
+}
+
+.status-cell.in_progress {
+  color: #1d4ed8; /* blue */
+}
+.status-cell.cancelled {
+  color: #991b1b; /* red */
+} 
+.status-cell.ready {
+  color: #828011; /* golden yellow */
+}
+</style>
+{% block content %}
+<div class="container py-4">
+  <h3>Orders & Billing</h3>
+  
+  <div class="table-responsive">
+    <table class="table table-striped align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th>Order ID</th>
+          <th>Table</th>
+          <th>Items</th>
+          <th>Order Status</th>
+          <th>Food Status</th>
+          <th>Total</th>
+          <th>Payment Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in orders_with_details %}
+        <tr class="{% if item.is_paid %}table-success{% endif %}">
+          <td><strong>#{{ item.order.id }}</strong></td>
+          <td>Table {{ item.order.table.number }}</td>
+          <td>{{ item.items_count }} items</td>
+          
+          <!-- Order Status (new/confirmed/preparing) -->
+          <td>
+            <span class="badge 
+              {% if item.order.status == 'new' %}
+              {% elif item.order.status == 'confirmed' %}bg-info
+              {% elif item.order.status == 'preparing' %}bg-warning text-dark
+              {% elif item.order.status == 'ready' %}bg-success
+              {% endif %}">
+              {{ item.order.get_status_display }}
+            </span>
+          </td>
+          
+          <!-- Food Status (cooking time remaining) -->
+          <td>
+            <small class="text-muted">
+              {% if item.order.estimated_minutes %}
+                ~{{ item.order.estimated_minutes }} min
+              {% else %}
+                N/A
+              {% endif %}
+            </small>
+          </td>
+          
+          <!-- Amount -->
+          <td><strong>₹{{ item.bill.total|default:item.order.total_amount }}</strong></td>
+          
+          <!-- Payment Status (Paid/Pending with color) -->
+          <td>
+            {% if item.is_paid %}
+              <span class="badge bg-success">✓ Paid</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">Pending</span>
+            {% endif %}
+          </td>
+          
+          <!-- Actions -->
+          <td>
+            <a href="{% url 'manager_order_detail' order_id=item.order.id %}"
+               class="btn btn-sm btn-info">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

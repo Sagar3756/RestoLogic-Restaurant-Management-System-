@@ -1,0 +1,40 @@
+{% extends 'manager/base_manager.html' %}
+{% load static %}
+
+{% block content %}
+<h2>Order #{{ order.id }}</h2>
+
+<p>Table: {{ order.table.number }}</p>
+<p>Total: ₹{{ order.total_amount }}</p>
+
+<h4>Items</h4>
+<ul>
+    {% for item in order_items %}
+        <li>{{ item.menu_item.name }} × {{ item.quantity }} = ₹{{ item.total }}</li>
+    {% endfor %}
+</ul>
+
+{% if bill %}
+<p>Status: {% if bill.is_paid %}Paid{% else %}Pending{% endif %}</p>
+{% endif %}
+
+<!-- Show current payment state -->
+<p>
+  Payment status:
+  {% if bill.is_paid %}
+    <span class="badge bg-success">Paid</span>
+  {% else %}
+    <span class="badge bg-danger">Unpaid</span>
+  {% endif %}
+</p>
+
+{% if not bill.is_paid %}
+<form method="post" action="{% url 'manager_mark_paid' bill.id %}" class="d-inline">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-sm btn-success">
+    <i class="bi bi-cash-coin me-1"></i> Mark as Paid
+  </button>
+</form>
+{% endif %}
+
+{% endblock %}

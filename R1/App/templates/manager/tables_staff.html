@@ -1,0 +1,127 @@
+{% extends "manager/base_manager.html" %}
+{% block tables_active %}active{% endblock %}
+{% block page_title %}Tables & Staff{% endblock %}
+{% block page_subtitle %}Overview of seating and kitchen team{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <!-- Available tables -->
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Available Tables</h5>
+        <span class="badge bg-success-subtle text-success border">
+          {{ available_tables|length }} free
+        </span>
+      </div>
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush">
+          {% for table in available_tables %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <span>Table {{ table.number }}</span>
+              {# status is already "available" here #}
+              <span class="badge bg-success">
+                {{ table.get_status_display }}
+              </span>
+            </li>
+          {% empty %}
+            <li class="list-group-item text-muted text-center">
+              No free tables right now.
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Occupied tables -->
+<div class="col-12 col-lg-6">
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">Occupied Tables</h5>
+      <span class="badge bg-danger-subtle text-danger border">
+        {{ occupied_tables|length }} occupied
+      </span>
+    </div>
+    <div class="card-body p-0">
+      <ul class="list-group list-group-flush">
+        {% for table in occupied_tables %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <span>Table {{ table.number }}</span>
+              {% if table.current_waiter %}
+                <small class="text-muted d-block">
+                  Waiter: {{ table.current_waiter.first_name|default:table.current_waiter.username }}
+                </small>
+              {% endif %}
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-danger me-2">
+                {{ table.get_status_display }}
+              </span>
+
+              <form action="{% url 'free_table' table.id %}" method="post" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-success">
+                  Mark Available
+                </button>
+              </form>
+            </div>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-muted text-center">
+            No occupied tables.
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+
+  <!-- Kitchen staff card -->
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">Kitchen Staff</h5>
+      <span class="badge bg-light text-dark border">
+        {{ kitchen_staff|length }} staff
+      </span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead class="table-dark">
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for staff in kitchen_staff %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ staff.first_name|default:staff.username }}</td>
+                <td>{{ staff.username }}</td>
+                <td>
+                  <span class="badge bg-secondary">
+                    {{ staff.role|capfirst }}
+                  </span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-3">
+                  No staff found.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
